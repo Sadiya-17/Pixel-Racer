@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>গাড়ি খেলা</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            min-height: 100vh;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+        canvas {
+            background-color: #34495e;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            max-width: 95%;
+            height: auto;
+        }
+        h1 {
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.4);
+        }
+        .message-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(44, 62, 80, 0.9);
+            border: 2px solid #ecf0f1;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            display: none;
+            z-index: 100;
+            min-width: 250px;
+        }
+        .message-box h2 {
+            margin-top: 0;
+            font-size: 2em;
+            color: #e74c3c;
+        }
+        .message-box p {
+            font-size: 1.2em;
+        }
+        .message-box button {
+            background-color: #2ecc71;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            padding: 12px 25px;
+            font-size: 1em;
+            cursor: pointer;
+            margin-top: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s, background-color 0.2s;
+        }
+        .message-box button:hover {
+            background-color: #27ae60;
+            transform: translateY(-2px);
+        }
+        .score-display {
+            font-size: 1.5em;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 20px;
+        }
+        .controls button {
+            background-color: #3498db;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 15px 30px;
+            font-size: 1.2em;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s, background-color 0.2s;
+        }
+        .controls button:hover {
+            background-color: #2980b9;
+            transform: translateY(-2px);
+        }
+        #breakButton {
+            background-color: #e74c3c;
+        }
+        #breakButton:hover {
+            background-color: #c0392b;
+        }
+    </style>
+</head>
+<body>
+    <h1>গাড়ি খেলা</h1>
+    <canvas id="gameCanvas"></canvas>
+    <div class="controls">
+        <button id="leftButton">বামে</button>
+        <button id="breakButton">ব্রেক</button>
+        <button id="rightButton">ডানে</button>
+    </div>
+    <div id="messageBox" class="message-box">
+        <h2 id="messageTitle">গেম শুরু করুন!</h2>
+        <p>আপনার স্কোর: <span id="finalScore">0</span></p>
+        <button id="startButton">শুরু করুন</button>
+    </div>
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const messageBox = document.getElementById('messageBox');
+        const startButton = document.getElementById('startButton');
+        const finalScoreDisplay = document.getElementById('finalScore');
+        const messageTitle = document.getElementById('messageTitle');
+        const leftButton = document.getElementById('leftButton');
+        const rightButton = document.getElementById('rightButton');
+        const breakButton = document.getElementById('breakButton');
+        
+        let canvasWidth;
+        let canvasHeight;
+
+        const playerCarImage = new Image();
+        const obstacleCarImage = new Image();
+        
+        // খেলোয়াড়ের গাড়ির জন্য নতুন, নির্ভরযোগ্য base64 SVG image data
+        playerCarImage.src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1NSIgaGVpZ2h0PSI5NSI+PGcgZmlsbD0iIzM0OThkYiIgc3Ryb2tlPSIjMjAzZDcwIiBzdHJva2Utd2lkdGg9IjIiPjxyZWN0IHdpZHRoPSI1NSIgaGVpZ2h0PSI5NSIgcmFkaXVzPSIxNSIvPjxyZWN0IHg9IjEwIiB5PSI1IiB3aWR0aD0iMzUiIGhlaWdodD0iMTAiIGZpbGw9IiNmMWNiNmYiIHJ4PSI1IiByeT0iNSIvPjxyZWN0IHg9IjEwIiB5PSI4MCIgd2lkdGg9IjM1IiBoZWlnaHQ9IjEwIiBmaWxsPSIjZjFjYjZmIiByeD0iNSIgcnk9IjUiLz48cmVjdCB4PSI1IiB5PSIyNSIgd2lkdGg9IjEwIiBoZWlnaHQ9IjQwIiBmaWxsPSIjYmRjM2M3IiByeD0iNSIgcnk9IjUiLz48cmVjdCB4PSI0MCIgeT0iMjUiIHdpZHRoPSIxMCIgaGVpZ2h0PSI0MCIgZmlsbD0iI2JkYzNjNyIgcng9IjUiIHJ5PSI1Ii8+PC9nPjwvc3ZnPg==';
+
+        // প্রতিপক্ষের গাড়ির জন্য নতুন, নির্ভরযোগ্য base64 SVG image data
+        obstacleCarImage.src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1NSIgaGVpZ2h0PSI5NSI+PGcgZmlsbD0iI2U3NGMzYyIgc3Ryb2tlPSIjYzAzOTJkIiBzdHJva2Utd2lkdGg9IjIiPjxyZWN0IHdpZHRoPSI1NSIgaGVpZ2h0PSI5NSIgcmFkaXVzPSIxNSIvPjxyZWN0IHg9IjEwIiB5PSI1IiB3aWR0aD0iMzUiIGhlaWdodD0iMTAiIGZpbGw9IiNmMWNiNmYiIHJ4PSI1IiByeT0iNSIvPjxyZWN0IHg9IjEwIiB5PSI4MCIgd2lkdGg9IjM1IiBoZWlnaHQ9IjEwIiBmaWxsPSIjZjFjYjZmIiByeD0iNSIgcnk9IjUiLz48cmVjdCB4PSI1IiB5PSIyNSIgd2lkdGg9IjEwIiBoZWlnaHQ9IjQwIiBmaWxsPSIjYmRjM2M3IiByeD0iNSIgcnk9IjUiLz48cmVjdCB4PSI0MCIgeT0iMjUiIHdpZHRoPSIxMCIgaGVpZ2h0PSI0MCIgZmlsbD0iI2JkYzNjNyIgcng9IjUiIHJ5PSI1Ii8+PC9nPjwvc3ZnPg==';
+
+
+        playerCarImage.onerror = () => {
+            console.error('Error loading player car image.');
+        };
+        obstacleCarImage.onerror = () => {
+            console.error('Error loading obstacle car image.');
+        };
+        
+        let obstacleIntervalId;
+        
+        function initializeCanvas() {
+            canvasWidth = window.innerWidth > 800 ? 500 : window.innerWidth * 0.8;
+            canvasHeight = window.innerHeight > 600 ? 500 : window.innerHeight * 0.7;
+            canvas.width = canvasWidth;
+            canvas.height = canvasHeight;
+        }
+
+        // Game variables
+        let car; 
+        let obstacles = [];
+        let score;
+        let isGameOver;
+        let gameLoopId;
+        let obstacleSpeed;
+        let obstacleInterval;
+        let isLeftPressed = false;
+        let isRightPressed = false;
+        let isBreakPressed = false;
+        const CAR_WIDTH = 55;
+        const CAR_HEIGHT = 95;
+
+        function setupGame() {
+            car = {
+                x: canvasWidth / 2 - CAR_WIDTH / 2,
+                y: canvasHeight - 120,
+                width: CAR_WIDTH,
+                height: CAR_HEIGHT,
+                speed: 10,
+                currentSpeed: 10,
+            };
+            obstacles = [];
+            score = 0;
+            isGameOver = false;
+            obstacleSpeed = 4;
+            obstacleInterval = 1200;
+        }
+
+        // --- Drawing functions ---
+        function drawCar() {
+            if (playerCarImage.complete && playerCarImage.naturalWidth > 0) {
+                 ctx.drawImage(playerCarImage, car.x, car.y, car.width, car.height);
+            }
+        }
+
+        function drawRoadLines() {
+            ctx.fillStyle = '#bdc3c7'; // Gray color
+            const lineWidth = 10;
+            const lineSpacing = 60;
+            for (let i = 0; i < canvasHeight; i += lineSpacing) {
+                ctx.fillRect(canvasWidth / 2 - lineWidth / 2, i, lineWidth, 40);
+            }
+        }
+
+        function drawScore() {
+            ctx.fillStyle = '#f1c40f'; // Yellow color
+            ctx.font = '24px Arial';
+            ctx.fillText('স্কোর: ' + score, 10, 30);
+        }
+
+        function draw() {
+            // Clear the canvas
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+            // Draw road lines
+            drawRoadLines();
+
+            if (car) {
+                drawCar();
+            }
+            
+            if (obstacleCarImage.complete && obstacleCarImage.naturalWidth > 0) {
+                obstacles.forEach(obs => {
+                    ctx.drawImage(obstacleCarImage, obs.x, obs.y, obs.width, obs.height);
+                });
+            }
+            
+            drawScore();
+        }
+
+        // --- Game logic functions ---
+        function moveCar() {
+            if (isLeftPressed && car.x > 0) {
+                car.x -= car.currentSpeed;
+            }
+            if (isRightPressed && car.x < canvasWidth - car.width) {
+                car.x += car.currentSpeed;
+            }
+        }
+        
+        function handleBrake() {
+            if (isBreakPressed) {
+                car.currentSpeed = 3; // Reduced speed when brake is pressed
+                obstacleSpeed = 2; // Slow down obstacles too
+            } else {
+                car.currentSpeed = 10; // Normal speed
+                obstacleSpeed = 4; // Normal obstacle speed
+            }
+        }
+
+        function generateObstacle() {
+            const x = Math.random() * (canvasWidth - CAR_WIDTH);
+            obstacles.push({
+                x: x,
+                y: -CAR_HEIGHT,
+                width: CAR_WIDTH,
+                height: CAR_HEIGHT,
+                speed: obstacleSpeed
+            });
+        }
+
+        function updateGame() {
+            obstacles.forEach(obs => {
+                obs.y += obs.speed;
+            });
+
+            obstacles = obstacles.filter(obs => obs.y < canvasHeight);
+
+            score++;
+            
+            handleBrake();
+
+            obstacles.forEach(obs => {
+                if (
+                    car.x < obs.x + obs.width &&
+                    car.x + car.width > obs.x &&
+                    car.y < obs.y + obs.height &&
+                    car.y + car.height > obs.y
+                ) {
+                    gameOver();
+                }
+            });
+        }
+
+        function gameLoop() {
+            if (!isGameOver) {
+                moveCar();
+                updateGame();
+                draw();
+                gameLoopId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function gameOver() {
+            isGameOver = true;
+            cancelAnimationFrame(gameLoopId);
+            clearInterval(obstacleIntervalId);
+            finalScoreDisplay.textContent = score;
+            messageTitle.textContent = 'খেলা শেষ!';
+            startButton.textContent = 'আবার খেলুন';
+            messageBox.style.display = 'block';
+        }
+
+        // --- Event listeners for both keyboard and buttons ---
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') {
+                isLeftPressed = true;
+            } else if (e.key === 'ArrowRight') {
+                isRightPressed = true;
+            } else if (e.key === ' ' || e.key === 'ArrowDown') {
+                isBreakPressed = true;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft') {
+                isLeftPressed = false;
+            } else if (e.key === 'ArrowRight') {
+                isRightPressed = false;
+            } else if (e.key === ' ' || e.key === 'ArrowDown') {
+                isBreakPressed = false;
+            }
+        });
+
+        leftButton.addEventListener('mousedown', () => { isLeftPressed = true; });
+        leftButton.addEventListener('mouseup', () => { isLeftPressed = false; });
+        leftButton.addEventListener('touchstart', (e) => { e.preventDefault(); isLeftPressed = true; });
+        leftButton.addEventListener('touchend', (e) => { e.preventDefault(); isLeftPressed = false; });
+
+        rightButton.addEventListener('mousedown', () => { isRightPressed = true; });
+        rightButton.addEventListener('mouseup', () => { isRightPressed = false; });
+        rightButton.addEventListener('touchstart', (e) => { e.preventDefault(); isRightPressed = true; });
+        rightButton.addEventListener('touchend', (e) => { e.preventDefault(); isRightPressed = false; });
+
+        breakButton.addEventListener('mousedown', () => { isBreakPressed = true; });
+        breakButton.addEventListener('mouseup', () => { isBreakPressed = false; });
+        breakButton.addEventListener('touchstart', (e) => { e.preventDefault(); isBreakPressed = true; });
+        breakButton.addEventListener('touchend', (e) => { e.preventDefault(); isBreakPressed = false; });
+
+
+        startButton.addEventListener('click', () => {
+            messageBox.style.display = 'none';
+            startGame();
+        });
+
+        window.addEventListener('resize', () => {
+            initializeCanvas();
+            if (!isGameOver) {
+                draw();
+            }
+        });
+        
+        function startGame() {
+            setupGame();
+            clearInterval(obstacleIntervalId);
+            isGameOver = false;
+            gameLoop();
+            obstacleIntervalId = setInterval(generateObstacle, obstacleInterval);
+        }
+        
+        const playerCarImageLoadPromise = new Promise((resolve) => {
+            playerCarImage.onload = () => resolve();
+            playerCarImage.onerror = () => resolve(); // Always resolve, even on error
+        });
+        const obstacleCarImageLoadPromise = new Promise((resolve) => {
+            obstacleCarImage.onload = () => resolve();
+            obstacleCarImage.onerror = () => resolve(); // Always resolve, even on error
+        });
+
+        Promise.all([playerCarImageLoadPromise, obstacleCarImageLoadPromise])
+        .then(() => {
+            initializeCanvas();
+            messageTitle.textContent = 'গেম শুরু করুন!';
+            startButton.textContent = 'শুরু করুন';
+            messageBox.style.display = 'block';
+
+            if (!playerCarImage.complete || playerCarImage.naturalWidth === 0) {
+                drawCar = () => {
+                    ctx.fillStyle = '#3498db';
+                    ctx.fillRect(car.x, car.y, car.width, car.height);
+                };
+            }
+            if (!obstacleCarImage.complete || obstacleCarImage.naturalWidth === 0) {
+                 drawObstacles = () => {
+                    ctx.fillStyle = '#e74c3c';
+                    obstacles.forEach(obs => {
+                        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                    });
+                };
+            }
+        });
+
+        initializeCanvas();
+        ctx.fillStyle = '#ecf0f1';
+        ctx.font = '24px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('লোড হচ্ছে...', canvasWidth / 2, canvasHeight / 2);
+    </script>
+</body>
+</html>
+
